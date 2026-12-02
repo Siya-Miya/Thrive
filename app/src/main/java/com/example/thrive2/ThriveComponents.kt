@@ -6,6 +6,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +45,13 @@ fun MoneyActionButton(
 
 @Composable
 fun TransactionCard(
-    transaction: Transaction
+    transaction: Transaction,
+    onDelete: () -> Unit
 ) {
+
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
 
     val positive =
         transaction.type == "Income"
@@ -103,15 +112,27 @@ fun TransactionCard(
                     fontSize = 12.sp,
                     color = GreyText
                 )
+
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = true
+                    },
+                    contentPadding = PaddingValues(
+                        horizontal = 0.dp,
+                        vertical = 0.dp
+                    )
+                ) {
+                    Text(
+                        "Delete transaction",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
             }
 
             Text(
-                "${if (positive) "+" else "-"}R ${
-                    "%.2f".format(transaction.amount)
-                }",
-
+                "${if (positive) "+" else "-"}R ${"%.2f".format(transaction.amount)}",
                 fontWeight = FontWeight.Bold,
-
                 color =
                     if (positive)
                         ThriveGreen
@@ -119,6 +140,44 @@ fun TransactionCard(
                         ThriveOrange
             )
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteConfirmation = false
+            },
+            title = {
+                Text("Delete transaction?")
+            },
+            text = {
+                Text(
+                    "This will remove '${transaction.description}' and reverse its effect on your ${if (transaction.isCash) "cash" else "bank"} balance. This action cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    }
+                ) {
+                    Text(
+                        "Delete",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
