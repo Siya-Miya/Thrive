@@ -60,4 +60,29 @@ class FinancialCalculationsTest {
         assertEquals(1080.0, result.first, 0.001)
         assertEquals(200.0, result.second, 0.001)
     }
+
+    @Test fun deletingIncomeReversesBankBalance() {
+        val original = tx(type = "Income", amount = 120.0)
+        val after = applyTransactionToBalances(1000.0, 200.0, original)
+        val restored = reverseTransactionFromBalances(after.first, after.second, original)
+        assertEquals(1000.0, restored.first, 0.001)
+        assertEquals(200.0, restored.second, 0.001)
+    }
+
+    @Test fun deletingCashExpenseRestoresCashBalance() {
+        val original = tx(cash = true, amount = 35.0)
+        val after = applyTransactionToBalances(1000.0, 200.0, original)
+        val restored = reverseTransactionFromBalances(after.first, after.second, original)
+        assertEquals(1000.0, restored.first, 0.001)
+        assertEquals(200.0, restored.second, 0.001)
+    }
+
+    @Test fun deletingCashToBankTransferRestoresBothAccounts() {
+        val original = tx(cash = true, transfer = true, amount = 75.0)
+        val after = applyTransactionToBalances(1000.0, 200.0, original)
+        val restored = reverseTransactionFromBalances(after.first, after.second, original)
+        assertEquals(1000.0, restored.first, 0.001)
+        assertEquals(200.0, restored.second, 0.001)
+    }
+
 }
