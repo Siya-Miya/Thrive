@@ -283,6 +283,21 @@ fun ThriveApp() {
                         cashBalance = updatedBalances.second
                     },
 
+                    onDeleteTransaction = { transaction ->
+
+                        val correctedBalances = reverseTransactionFromBalances(
+                            bankBalance = bankBalance,
+                            cashBalance = cashBalance,
+                            transaction = transaction
+                        )
+
+                        bankBalance = correctedBalances.first
+                        cashBalance = correctedBalances.second
+                        transactions = transactions.filterNot {
+                            it.id == transaction.id
+                        }
+                    },
+
                     onAddFinancialGoal = { goal ->
                         financialGoals =
                             financialGoals + goal
@@ -371,6 +386,7 @@ fun MoneyScreen(
     tasks: List<Task>,
     reflections: List<Reflection>,
     onAddTransaction: (Transaction) -> Unit,
+    onDeleteTransaction: (Transaction) -> Unit,
     onAddFinancialGoal: (FinancialGoal) -> Unit,
     onUpdateFinancialGoal: (FinancialGoal) -> Unit
 ) {
@@ -620,7 +636,10 @@ fun MoneyScreen(
             ) { transaction ->
 
                 TransactionCard(
-                    transaction
+                    transaction = transaction,
+                    onDelete = {
+                        onDeleteTransaction(transaction)
+                    }
                 )
             }
         }
