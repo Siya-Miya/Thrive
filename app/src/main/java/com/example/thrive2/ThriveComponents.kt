@@ -496,47 +496,40 @@ fun GoalCard(
 @Composable
 fun TaskCard(
     task: Task,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
 
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
+
     Card(
-        modifier =
-            Modifier.fillMaxWidth(),
-
-        shape =
-            RoundedCornerShape(18.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp)
     ) {
-
         Row(
-            modifier =
-                Modifier.padding(16.dp),
-
-            verticalAlignment =
-                Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-
             Checkbox(
                 checked = task.completed,
-                onCheckedChange = {
-                    onToggle()
-                }
+                onCheckedChange = { onToggle() }
             )
 
             Column(
-                modifier =
-                    Modifier.weight(1f)
+                modifier = Modifier.weight(1f)
             ) {
-
                 Text(
                     task.title,
-                    fontWeight =
-                        FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (task.completed) GreyText else DarkText
                 )
 
-                if (
-                    task.description.isNotBlank()
-                ) {
-
+                if (task.description.isNotBlank()) {
                     Text(
                         task.description,
                         color = GreyText,
@@ -550,24 +543,74 @@ fun TaskCard(
                     fontSize = 12.sp
                 )
 
-                if (
-                    task.relatedGoal.isNotBlank()
-                ) {
-
+                if (task.relatedGoal.isNotBlank()) {
                     Text(
                         "Goal: ${task.relatedGoal}",
                         color = GreyText,
                         fontSize = 12.sp
                     )
                 }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(
+                        onClick = onEdit,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Edit", fontSize = 12.sp)
+                    }
+
+                    TextButton(
+                        onClick = { showDeleteConfirmation = true },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text(
+                            "Delete",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
             }
 
             Text(
                 task.priority,
-                fontWeight =
-                    FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = when (task.priority) {
+                    "High" -> ThriveOrange
+                    "Low" -> GreyText
+                    else -> ThriveBlue
+                }
             )
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete task?") },
+            text = {
+                Text("Delete '${task.title}'? This action cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmation = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
