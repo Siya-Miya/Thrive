@@ -85,4 +85,36 @@ class FinancialCalculationsTest {
         assertEquals(200.0, restored.second, 0.001)
     }
 
+    @Test fun editingBankExpenseIntoCashExpenseMovesTheBalanceEffect() {
+        val original = tx(type = "Expense", cash = false, amount = 50.0)
+        val updated = tx(type = "Expense", cash = true, amount = 80.0)
+
+        val afterOriginal = applyTransactionToBalances(1000.0, 200.0, original)
+        val afterEdit = replaceTransactionBalances(
+            afterOriginal.first,
+            afterOriginal.second,
+            original,
+            updated
+        )
+
+        assertEquals(1000.0, afterEdit.first, 0.001)
+        assertEquals(120.0, afterEdit.second, 0.001)
+    }
+
+    @Test fun editingExpenseIntoIncomeAppliesTheCorrectNetChange() {
+        val original = tx(type = "Expense", amount = 50.0)
+        val updated = tx(type = "Income", amount = 80.0)
+
+        val afterOriginal = applyTransactionToBalances(1000.0, 200.0, original)
+        val afterEdit = replaceTransactionBalances(
+            afterOriginal.first,
+            afterOriginal.second,
+            original,
+            updated
+        )
+
+        assertEquals(1080.0, afterEdit.first, 0.001)
+        assertEquals(200.0, afterEdit.second, 0.001)
+    }
+
 }
