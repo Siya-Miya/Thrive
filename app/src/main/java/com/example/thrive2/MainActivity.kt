@@ -352,15 +352,13 @@ fun ThriveApp() {
                     },
 
                     onUpdateGoal = { updated ->
+                        goals = goals.map {
+                            if (it.id == updated.id) updated else it
+                        }
+                    },
 
-                        goals =
-                            goals.map {
-
-                                if (it.id == updated.id)
-                                    updated
-                                else
-                                    it
-                            }
+                    onDeleteGoal = { goalId ->
+                        goals = goals.filterNot { it.id == goalId }
                     }
                 )
 
@@ -382,6 +380,16 @@ fun ThriveApp() {
                                 else
                                     it
                             }
+                    },
+
+                    onUpdateTask = { updatedTask ->
+                        tasks = tasks.map {
+                            if (it.id == updatedTask.id) updatedTask else it
+                        }
+                    },
+
+                    onDeleteTask = { taskId ->
+                        tasks = tasks.filterNot { it.id == taskId }
                     }
                 )
 
@@ -1290,12 +1298,12 @@ fun AddFinancialGoalDialog(
 fun GoalsScreen(
     goals: List<Goal>,
     onCreateGoal: (Goal) -> Unit,
-    onUpdateGoal: (Goal) -> Unit
+    onUpdateGoal: (Goal) -> Unit,
+    onDeleteGoal: (Int) -> Unit
 ) {
 
-    var showCreate by remember {
-        mutableStateOf(false)
-    }
+    var showCreate by remember { mutableStateOf(false) }
+    var goalToEdit by remember { mutableStateOf<Goal?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -1368,24 +1376,31 @@ fun GoalsScreen(
 
                 GoalCard(
                     goal = goal,
-                    onUpdate = onUpdateGoal
+                    onUpdate = onUpdateGoal,
+                    onEdit = { goalToEdit = goal },
+                    onDelete = { onDeleteGoal(goal.id) }
                 )
             }
         }
     }
 
     if (showCreate) {
-
         CreateGoalDialog(
-
-            onDismiss = {
-                showCreate = false
-            },
-
+            onDismiss = { showCreate = false },
             onCreate = { goal ->
-
                 onCreateGoal(goal)
                 showCreate = false
+            }
+        )
+    }
+
+    goalToEdit?.let { goal ->
+        CreateGoalDialog(
+            existingGoal = goal,
+            onDismiss = { goalToEdit = null },
+            onCreate = { updated ->
+                onUpdateGoal(updated)
+                goalToEdit = null
             }
         )
     }
@@ -1397,36 +1412,39 @@ fun GoalsScreen(
 
 @Composable
 fun CreateGoalDialog(
+    existingGoal: Goal? = null,
     onDismiss: () -> Unit,
     onCreate: (Goal) -> Unit
 ) {
 
-    var step by remember {
-        mutableStateOf(0)
+    var step by remember(existingGoal?.id) {
+        mutableStateOf(if (existingGoal == null) 0 else 1)
     }
 
-    var category by remember {
-        mutableStateOf("")
+    var category by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.category ?: "")
     }
 
-    var title by remember {
-        mutableStateOf("")
+    var title by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.title ?: "")
     }
 
-    var description by remember {
-        mutableStateOf("")
+    var description by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.description ?: "")
     }
 
-    var trackingType by remember {
-        mutableStateOf("")
+    var trackingType by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.trackingType ?: "")
     }
 
-    var target by remember {
-        mutableStateOf("")
+    var target by remember(existingGoal?.id) {
+        mutableStateOf(
+            existingGoal?.target?.takeIf { it > 0 }?.toString() ?: ""
+        )
     }
 
-    var milestonesText by remember {
-        mutableStateOf("")
+    var milestonesText by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.milestones?.joinToString(", ") ?: "")
     }
 
     val suggestedTitles =
@@ -1483,12 +1501,9 @@ fun CreateGoalDialog(
         title = {
 
             Text(
-                when (step) {
-
+                if (existingGoal != null) "Edit Goal" else when (step) {
                     0 -> "What do you want to achieve?"
-
                     1 -> "Choose a goal"
-
                     else -> "How should we track it?"
                 }
             )
@@ -1724,43 +1739,40 @@ fun CreateGoalDialog(
                                     it.isNotBlank()
                                 }
 
+                        val parsedTarget = target.toDoubleOrNull()
+                        if (trackingType.isBlank()) return@Button
+                        if (trackingType == "Measurable" &&
+                            (parsedTarget == null || parsedTarget <= 0.0)
+                        ) return@Button
+                        if (trackingType == "Milestones" && milestones.isEmpty()) {
+                            return@Button
+                        }
+
+                        val completedByMilestone = milestones.map { milestone ->
+                            val oldIndex = existingGoal?.milestones?.indexOf(milestone) ?: -1
+                            oldIndex >= 0 &&
+                                existingGoal?.completedMilestones?.getOrNull(oldIndex) == true
+                        }
+
                         onCreate(
-
                             Goal(
-                                id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
-
-                                title = title,
-
-                                description =
-                                    description,
-
-                                category =
-                                    category,
-
-                                trackingType =
-                                    trackingType,
-
-                                target =
-                                    target.toDoubleOrNull()
-                                        ?: 0.0,
-
-                                current = 0.0,
-
-                                milestones =
-                                    milestones,
-
-                                completedMilestones =
-                                    milestones.map {
-                                        false
-                                    }
+                                id = existingGoal?.id
+                                    ?: System.currentTimeMillis().toInt(),
+                                title = title.trim(),
+                                description = description.trim(),
+                                category = category,
+                                trackingType = trackingType,
+                                target = if (trackingType == "Measurable") parsedTarget ?: 0.0 else 0.0,
+                                current = existingGoal?.current ?: 0.0,
+                                milestones = milestones,
+                                completedMilestones = completedByMilestone,
+                                status = existingGoal?.status ?: "In Progress"
                             )
                         )
                     }
                 ) {
 
-                    Text("Create Goal")
+                    Text(if (existingGoal == null) "Create Goal" else "Save Changes")
                 }
             }
         },
@@ -1792,11 +1804,27 @@ fun PlannerScreen(
     tasks: List<Task>,
     goals: List<Goal>,
     onAddTask: (Task) -> Unit,
-    onToggleTask: (Int) -> Unit
+    onToggleTask: (Int) -> Unit,
+    onUpdateTask: (Task) -> Unit,
+    onDeleteTask: (Int) -> Unit
 ) {
 
     var showDialog by remember {
         mutableStateOf(false)
+    }
+
+    var taskToEdit by remember {
+        mutableStateOf<Task?>(null)
+    }
+
+    var selectedFilter by remember {
+        mutableStateOf("All")
+    }
+
+    val visibleTasks = when (selectedFilter) {
+        "Active" -> tasks.filterNot { it.completed }
+        "Completed" -> tasks.filter { it.completed }
+        else -> tasks
     }
 
     val completed =
@@ -1870,8 +1898,25 @@ fun PlannerScreen(
 
         item {
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("All", "Active", "Completed").forEach { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter) }
+                    )
+                }
+            }
+        }
+
+        item {
+
             Button(
                 onClick = {
+                    taskToEdit = null
                     showDialog = true
                 },
 
@@ -1894,23 +1939,36 @@ fun PlannerScreen(
             }
         }
 
-        if (tasks.isEmpty()) {
+        if (visibleTasks.isEmpty()) {
 
             item {
-
                 EmptyCard(
-                    "Add tasks that move your goals forward."
+                    when {
+                        tasks.isEmpty() -> "Add tasks that move your goals forward."
+                        selectedFilter == "Active" -> "You're all caught up. No active tasks."
+                        else -> "No completed tasks yet."
+                    }
                 )
             }
 
         } else {
 
-            items(tasks) { task ->
+            items(
+                items = visibleTasks,
+                key = { it.id }
+            ) { task ->
 
                 TaskCard(
                     task = task,
                     onToggle = {
                         onToggleTask(task.id)
+                    },
+                    onEdit = {
+                        taskToEdit = task
+                        showDialog = true
+                    },
+                    onDelete = {
+                        onDeleteTask(task.id)
                     }
                 )
             }
@@ -1920,17 +1978,20 @@ fun PlannerScreen(
     if (showDialog) {
 
         AddTaskDialog(
-
             goals = goals,
-
+            existingTask = taskToEdit,
             onDismiss = {
                 showDialog = false
+                taskToEdit = null
             },
-
             onAdd = { task ->
-
-                onAddTask(task)
+                if (taskToEdit == null) {
+                    onAddTask(task)
+                } else {
+                    onUpdateTask(task)
+                }
                 showDialog = false
+                taskToEdit = null
             }
         )
     }
@@ -1949,32 +2010,33 @@ fun PlannerScreen(
 @Composable
 fun AddTaskDialog(
     goals: List<Goal>,
+    existingTask: Task? = null,
     onDismiss: () -> Unit,
     onAdd: (Task) -> Unit
 ) {
 
-    var title by remember {
-        mutableStateOf("")
+    var title by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.title ?: "")
     }
 
-    var description by remember {
-        mutableStateOf("")
+    var description by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.description ?: "")
     }
 
-    var date by remember {
-        mutableStateOf(today())
+    var date by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.date ?: today())
     }
 
-    var time by remember {
-        mutableStateOf("18:00")
+    var time by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.time ?: "18:00")
     }
 
-    var priority by remember {
-        mutableStateOf("Medium")
+    var priority by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.priority ?: "Medium")
     }
 
-    var relatedGoal by remember {
-        mutableStateOf("")
+    var relatedGoal by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.relatedGoal ?: "")
     }
 
     AlertDialog(
@@ -1982,7 +2044,7 @@ fun AddTaskDialog(
         onDismissRequest = onDismiss,
 
         title = {
-            Text("Add Task")
+            Text(if (existingTask == null) "Add Task" else "Edit Task")
         },
 
         text = {
@@ -2106,8 +2168,8 @@ fun AddTaskDialog(
 
                             Task(
                                 id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
+                                    existingTask?.id
+                                        ?: System.currentTimeMillis().toInt(),
 
                                 title = title,
 
@@ -2129,7 +2191,7 @@ fun AddTaskDialog(
                 }
             ) {
 
-                Text("Add Task")
+                Text(if (existingTask == null) "Add Task" else "Save Changes")
             }
         },
 

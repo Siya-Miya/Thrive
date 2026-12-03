@@ -283,114 +283,80 @@ fun FinancialGoalCard(
 @Composable
 fun GoalCard(
     goal: Goal,
-    onUpdate: (Goal) -> Unit
+    onUpdate: (Goal) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
+    var showDeleteConfirmation by remember(goal.id) {
+        mutableStateOf(false)
+    }
 
-    val progress =
-
-        when (goal.trackingType) {
-
-            "Measurable" -> {
-
-                if (goal.target > 0)
-                    (goal.current / goal.target)
-                        .coerceIn(0.0, 1.0)
-                else
-                    0.0
+    val progress = when (goal.trackingType) {
+        "Measurable" -> {
+            if (goal.target > 0) {
+                (goal.current / goal.target).coerceIn(0.0, 1.0)
+            } else {
+                0.0
             }
-
-            "Milestones" -> {
-
-                if (goal.milestones.isNotEmpty()) {
-
-                    goal.completedMilestones
-                        .count { it }
-                        .toDouble() /
-                            goal.milestones.size
-
-                } else 0.0
-            }
-
-            else -> 0.0
         }
+        "Milestones" -> {
+            if (goal.milestones.isNotEmpty()) {
+                goal.completedMilestones.count { it }.toDouble() /
+                    goal.milestones.size
+            } else {
+                0.0
+            }
+        }
+        else -> 0.0
+    }
 
     Card(
-        modifier =
-            Modifier.fillMaxWidth(),
-
-        shape =
-            RoundedCornerShape(22.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp)
     ) {
-
-        Column(
-            modifier =
-                Modifier.padding(20.dp)
-        ) {
-
+        Column(modifier = Modifier.padding(20.dp)) {
             Row(
-                modifier =
-                    Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-
-                Column {
-
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         goal.title,
                         fontSize = 19.sp,
-                        fontWeight =
-                            FontWeight.Bold
+                        fontWeight = FontWeight.Bold
                     )
-
                     Text(
                         goal.category,
                         color = ThriveOrange,
                         fontSize = 13.sp
                     )
                 }
-
                 Text(
                     "${(progress * 100).toInt()}%",
-                    fontWeight =
-                        FontWeight.Bold,
+                    fontWeight = FontWeight.Bold,
                     color = ThriveOrange
                 )
             }
 
-            Spacer(
-                Modifier.height(12.dp)
-            )
+            Spacer(Modifier.height(12.dp))
 
             if (goal.trackingType != "Open-ended") {
-
                 LinearProgressIndicator(
-                    progress = {
-                        progress.toFloat()
-                    },
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
+                    progress = { progress.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
                     color = ThriveOrange
                 )
             }
 
-            Spacer(
-                Modifier.height(10.dp)
-            )
+            Spacer(Modifier.height(10.dp))
 
             Text(
-                goal.description.ifBlank {
-                    "No description added."
-                },
-
+                goal.description.ifBlank { "No description added." },
                 color = GreyText
             )
 
-            Spacer(
-                Modifier.height(10.dp)
-            )
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 "Tracking: ${goal.trackingType}",
@@ -398,145 +364,124 @@ fun GoalCard(
                 color = GreyText
             )
 
-            if (
-                goal.trackingType ==
-                "Measurable"
-            ) {
-
-                Spacer(
-                    Modifier.height(8.dp)
+            if (goal.trackingType == "Measurable") {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "${goal.current} / ${goal.target}",
+                    fontSize = 13.sp,
+                    color = GreyText
                 )
-
                 Button(
                     onClick = {
-
-                        val increase =
-                            if (goal.target > 0)
-                                goal.target * .1
-                            else 1.0
-
+                        val increment = goal.target * 0.1
                         onUpdate(
                             goal.copy(
-                                current =
-                                    minOf(
-                                        goal.target,
-                                        goal.current +
-                                                increase
-                                    )
+                                current = minOf(goal.target, goal.current + increment)
                             )
                         )
-                    }
+                    },
+                    enabled = goal.current < goal.target
                 ) {
-
-                    Text("+ Progress")
+                    Text(if (goal.current >= goal.target) "Target reached" else "+ Progress")
                 }
             }
 
-            if (
-                goal.trackingType ==
-                "Milestones"
-            ) {
-
-                Spacer(
-                    Modifier.height(10.dp)
-                )
-
-                goal.milestones.forEachIndexed {
-                        index,
-                        milestone ->
-
-                    val completed =
-                        goal.completedMilestones
-                            .getOrNull(index)
-                            ?: false
-
-                    Row(
-                        verticalAlignment =
-                            Alignment.CenterVertically
-                    ) {
-
+            if (goal.trackingType == "Milestones") {
+                Spacer(Modifier.height(10.dp))
+                goal.milestones.forEachIndexed { index, milestone ->
+                    val completed = goal.completedMilestones.getOrNull(index) ?: false
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = completed,
-
                             onCheckedChange = { checked ->
-
-                                val updated =
-                                    goal.completedMilestones
-                                        .toMutableList()
-
-                                if (
-                                    index <
-                                    updated.size
-                                ) {
-                                    updated[index] =
-                                        checked
+                                val updated = goal.completedMilestones.toMutableList()
+                                while (updated.size < goal.milestones.size) {
+                                    updated.add(false)
                                 }
-
-                                onUpdate(
-                                    goal.copy(
-                                        completedMilestones =
-                                            updated
-                                    )
-                                )
+                                updated[index] = checked
+                                onUpdate(goal.copy(completedMilestones = updated))
                             }
                         )
-
-                        Text(
-                            milestone,
-                            modifier =
-                                Modifier.weight(1f)
-                        )
+                        Text(milestone, modifier = Modifier.weight(1f))
                     }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onEdit) {
+                    Text("Edit goal")
+                }
+                TextButton(onClick = { showDeleteConfirmation = true }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete goal?") },
+            text = {
+                Text("Delete '${goal.title}'? Its progress and milestone history will be removed. This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
 @Composable
 fun TaskCard(
     task: Task,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
 
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
+
     Card(
-        modifier =
-            Modifier.fillMaxWidth(),
-
-        shape =
-            RoundedCornerShape(18.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp)
     ) {
-
         Row(
-            modifier =
-                Modifier.padding(16.dp),
-
-            verticalAlignment =
-                Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-
             Checkbox(
                 checked = task.completed,
-                onCheckedChange = {
-                    onToggle()
-                }
+                onCheckedChange = { onToggle() }
             )
 
             Column(
-                modifier =
-                    Modifier.weight(1f)
+                modifier = Modifier.weight(1f)
             ) {
-
                 Text(
                     task.title,
-                    fontWeight =
-                        FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (task.completed) GreyText else DarkText
                 )
 
-                if (
-                    task.description.isNotBlank()
-                ) {
-
+                if (task.description.isNotBlank()) {
                     Text(
                         task.description,
                         color = GreyText,
@@ -550,24 +495,74 @@ fun TaskCard(
                     fontSize = 12.sp
                 )
 
-                if (
-                    task.relatedGoal.isNotBlank()
-                ) {
-
+                if (task.relatedGoal.isNotBlank()) {
                     Text(
                         "Goal: ${task.relatedGoal}",
                         color = GreyText,
                         fontSize = 12.sp
                     )
                 }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(
+                        onClick = onEdit,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Edit", fontSize = 12.sp)
+                    }
+
+                    TextButton(
+                        onClick = { showDeleteConfirmation = true },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text(
+                            "Delete",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
             }
 
             Text(
                 task.priority,
-                fontWeight =
-                    FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = when (task.priority) {
+                    "High" -> ThriveOrange
+                    "Low" -> GreyText
+                    else -> ThriveBlue
+                }
             )
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete task?") },
+            text = {
+                Text("Delete '${task.title}'? This action cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmation = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
