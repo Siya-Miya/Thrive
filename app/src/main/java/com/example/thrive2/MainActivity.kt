@@ -298,6 +298,32 @@ fun ThriveApp() {
                         }
                     },
 
+                    onUpdateTransaction = { updatedTransaction ->
+
+                        val existingTransaction = transactions.firstOrNull {
+                            it.id == updatedTransaction.id
+                        }
+
+                        if (existingTransaction != null) {
+                            val correctedBalances = replaceTransactionBalances(
+                                bankBalance = bankBalance,
+                                cashBalance = cashBalance,
+                                oldTransaction = existingTransaction,
+                                newTransaction = updatedTransaction
+                            )
+
+                            bankBalance = correctedBalances.first
+                            cashBalance = correctedBalances.second
+                            transactions = transactions.map {
+                                if (it.id == updatedTransaction.id) {
+                                    updatedTransaction
+                                } else {
+                                    it
+                                }
+                            }
+                        }
+                    },
+
                     onAddFinancialGoal = { goal ->
                         financialGoals =
                             financialGoals + goal
@@ -387,6 +413,7 @@ fun MoneyScreen(
     reflections: List<Reflection>,
     onAddTransaction: (Transaction) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
+    onUpdateTransaction: (Transaction) -> Unit,
     onAddFinancialGoal: (FinancialGoal) -> Unit,
     onUpdateFinancialGoal: (FinancialGoal) -> Unit
 ) {
@@ -397,6 +424,10 @@ fun MoneyScreen(
 
     var showGoalDialog by remember {
         mutableStateOf(false)
+    }
+
+    var transactionToEdit by remember {
+        mutableStateOf<Transaction?>(null)
     }
 
     val totalBalance =
@@ -637,6 +668,9 @@ fun MoneyScreen(
 
                 TransactionCard(
                     transaction = transaction,
+                    onEdit = {
+                        transactionToEdit = transaction
+                    },
                     onDelete = {
                         onDeleteTransaction(transaction)
                     }
@@ -663,6 +697,25 @@ fun MoneyScreen(
                 onAddTransaction(transaction)
 
                 showTransactionDialog = false
+            }
+        )
+    }
+
+    // -----------------------------
+    // EDIT TRANSACTION DIALOG
+    // -----------------------------
+
+    val editingTransaction = transactionToEdit
+
+    if (editingTransaction != null) {
+        AddTransactionDialog(
+            existingTransaction = editingTransaction,
+            onDismiss = {
+                transactionToEdit = null
+            },
+            onAdd = { updatedTransaction ->
+                onUpdateTransaction(updatedTransaction)
+                transactionToEdit = null
             }
         )
     }
@@ -697,28 +750,29 @@ fun MoneyScreen(
 
 @Composable
 fun AddTransactionDialog(
+    existingTransaction: Transaction? = null,
     onDismiss: () -> Unit,
     onAdd: (Transaction) -> Unit
 ) {
 
-    var description by remember {
-        mutableStateOf("")
+    var description by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.description ?: "")
     }
 
-    var amount by remember {
-        mutableStateOf("")
+    var amount by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.amount?.toString() ?: "")
     }
 
-    var type by remember {
-        mutableStateOf("Expense")
+    var type by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.type ?: "Expense")
     }
 
-    var category by remember {
-        mutableStateOf("Food")
+    var category by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.category ?: "Food")
     }
 
-    var isCash by remember {
-        mutableStateOf(false)
+    var isCash by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.isCash ?: false)
     }
 
     val categories =
@@ -743,7 +797,7 @@ fun AddTransactionDialog(
         onDismissRequest = onDismiss,
 
         title = {
-            Text("Add Transaction")
+            Text(if (existingTransaction == null) "Add Transaction" else "Edit Transaction")
         },
 
         text = {
@@ -882,6 +936,7 @@ fun AddTransactionDialog(
 
                         val finalCategory =
                             if (
+                                existingTransaction == null &&
                                 value <= 70 &&
                                 type == "Expense"
                             ) {
@@ -895,11 +950,11 @@ fun AddTransactionDialog(
                             Transaction(
 
                                 id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
+                                    existingTransaction?.id
+                                        ?: System.currentTimeMillis().toInt(),
 
                                 description =
-                                    description,
+                                    description.trim(),
 
                                 amount =
                                     value,
@@ -917,14 +972,16 @@ fun AddTransactionDialog(
                                         "Main Account",
 
                                 date =
-                                    today(),
+                                    existingTransaction?.date ?: today(),
 
                                 isCash =
                                     isCash,
 
                                 isTransfer =
-                                    finalCategory ==
-                                            "Transfer"
+                                    finalCategory == "Transfer",
+
+                                isCategorized =
+                                    existingTransaction?.isCategorized ?: true
                             )
                         )
                     }
@@ -932,7 +989,7 @@ fun AddTransactionDialog(
 
             ) {
 
-                Text("Add")
+                Text(if (existingTransaction == null) "Add" else "Save Changes")
             }
         },
 
@@ -948,23 +1005,6 @@ fun AddTransactionDialog(
     )
 }
 
-
-
-// ============================================================
-// TRANSACTION CARD
-// ============================================================
-
-
-
-// ============================================================
-// FINANCIAL GOAL CARD
-// ============================================================
-
-
-
-// ============================================================
-// ADD FINANCIAL GOAL
-// ============================================================
 
 @Composable
 fun AddFinancialGoalDialog(

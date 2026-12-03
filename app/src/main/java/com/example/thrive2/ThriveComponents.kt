@@ -46,6 +46,7 @@ fun MoneyActionButton(
 @Composable
 fun TransactionCard(
     transaction: Transaction,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
 
@@ -113,20 +114,37 @@ fun TransactionCard(
                     color = GreyText
                 )
 
-                TextButton(
-                    onClick = {
-                        showDeleteConfirmation = true
-                    },
-                    contentPadding = PaddingValues(
-                        horizontal = 0.dp,
-                        vertical = 0.dp
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "Delete transaction",
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp
-                    )
+                    TextButton(
+                        onClick = onEdit,
+                        contentPadding = PaddingValues(
+                            horizontal = 0.dp,
+                            vertical = 0.dp
+                        )
+                    ) {
+                        Text(
+                            "Edit",
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirmation = true
+                        },
+                        contentPadding = PaddingValues(
+                            horizontal = 0.dp,
+                            vertical = 0.dp
+                        )
+                    ) {
+                        Text(
+                            "Delete",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
 
