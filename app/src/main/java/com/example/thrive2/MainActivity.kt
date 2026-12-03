@@ -382,6 +382,16 @@ fun ThriveApp() {
                                 else
                                     it
                             }
+                    },
+
+                    onUpdateTask = { updatedTask ->
+                        tasks = tasks.map {
+                            if (it.id == updatedTask.id) updatedTask else it
+                        }
+                    },
+
+                    onDeleteTask = { taskId ->
+                        tasks = tasks.filterNot { it.id == taskId }
                     }
                 )
 
@@ -1792,11 +1802,27 @@ fun PlannerScreen(
     tasks: List<Task>,
     goals: List<Goal>,
     onAddTask: (Task) -> Unit,
-    onToggleTask: (Int) -> Unit
+    onToggleTask: (Int) -> Unit,
+    onUpdateTask: (Task) -> Unit,
+    onDeleteTask: (Int) -> Unit
 ) {
 
     var showDialog by remember {
         mutableStateOf(false)
+    }
+
+    var taskToEdit by remember {
+        mutableStateOf<Task?>(null)
+    }
+
+    var selectedFilter by remember {
+        mutableStateOf("All")
+    }
+
+    val visibleTasks = when (selectedFilter) {
+        "Active" -> tasks.filterNot { it.completed }
+        "Completed" -> tasks.filter { it.completed }
+        else -> tasks
     }
 
     val completed =
@@ -1870,8 +1896,25 @@ fun PlannerScreen(
 
         item {
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("All", "Active", "Completed").forEach { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter) }
+                    )
+                }
+            }
+        }
+
+        item {
+
             Button(
                 onClick = {
+                    taskToEdit = null
                     showDialog = true
                 },
 
@@ -1894,23 +1937,36 @@ fun PlannerScreen(
             }
         }
 
-        if (tasks.isEmpty()) {
+        if (visibleTasks.isEmpty()) {
 
             item {
-
                 EmptyCard(
-                    "Add tasks that move your goals forward."
+                    when {
+                        tasks.isEmpty() -> "Add tasks that move your goals forward."
+                        selectedFilter == "Active" -> "You're all caught up. No active tasks."
+                        else -> "No completed tasks yet."
+                    }
                 )
             }
 
         } else {
 
-            items(tasks) { task ->
+            items(
+                items = visibleTasks,
+                key = { it.id }
+            ) { task ->
 
                 TaskCard(
                     task = task,
                     onToggle = {
                         onToggleTask(task.id)
+                    },
+                    onEdit = {
+                        taskToEdit = task
+                        showDialog = true
+                    },
+                    onDelete = {
+                        onDeleteTask(task.id)
                     }
                 )
             }
@@ -1920,17 +1976,20 @@ fun PlannerScreen(
     if (showDialog) {
 
         AddTaskDialog(
-
             goals = goals,
-
+            existingTask = taskToEdit,
             onDismiss = {
                 showDialog = false
+                taskToEdit = null
             },
-
             onAdd = { task ->
-
-                onAddTask(task)
+                if (taskToEdit == null) {
+                    onAddTask(task)
+                } else {
+                    onUpdateTask(task)
+                }
                 showDialog = false
+                taskToEdit = null
             }
         )
     }
@@ -1949,32 +2008,33 @@ fun PlannerScreen(
 @Composable
 fun AddTaskDialog(
     goals: List<Goal>,
+    existingTask: Task? = null,
     onDismiss: () -> Unit,
     onAdd: (Task) -> Unit
 ) {
 
-    var title by remember {
-        mutableStateOf("")
+    var title by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.title ?: "")
     }
 
-    var description by remember {
-        mutableStateOf("")
+    var description by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.description ?: "")
     }
 
-    var date by remember {
-        mutableStateOf(today())
+    var date by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.date ?: today())
     }
 
-    var time by remember {
-        mutableStateOf("18:00")
+    var time by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.time ?: "18:00")
     }
 
-    var priority by remember {
-        mutableStateOf("Medium")
+    var priority by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.priority ?: "Medium")
     }
 
-    var relatedGoal by remember {
-        mutableStateOf("")
+    var relatedGoal by remember(existingTask?.id) {
+        mutableStateOf(existingTask?.relatedGoal ?: "")
     }
 
     AlertDialog(
@@ -1982,7 +2042,7 @@ fun AddTaskDialog(
         onDismissRequest = onDismiss,
 
         title = {
-            Text("Add Task")
+            Text(if (existingTask == null) "Add Task" else "Edit Task")
         },
 
         text = {
@@ -2106,8 +2166,8 @@ fun AddTaskDialog(
 
                             Task(
                                 id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
+                                    existingTask?.id
+                                        ?: System.currentTimeMillis().toInt(),
 
                                 title = title,
 
@@ -2129,7 +2189,7 @@ fun AddTaskDialog(
                 }
             ) {
 
-                Text("Add Task")
+                Text(if (existingTask == null) "Add Task" else "Save Changes")
             }
         },
 
