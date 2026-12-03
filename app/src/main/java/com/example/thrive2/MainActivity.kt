@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.thrive2.ui.theme.ThriveTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -430,6 +432,10 @@ fun MoneyScreen(
         mutableStateOf<Transaction?>(null)
     }
 
+    var showTransactionHistory by remember {
+        mutableStateOf(false)
+    }
+
     val totalBalance =
         bankBalance + cashBalance
 
@@ -645,7 +651,11 @@ fun MoneyScreen(
         item {
 
             SectionTitle(
-                title = "Recent Activity"
+                title = "Recent Activity",
+                action = "View all",
+                onAction = {
+                    showTransactionHistory = true
+                }
             )
         }
 
@@ -702,6 +712,24 @@ fun MoneyScreen(
     }
 
     // -----------------------------
+    // FULL TRANSACTION HISTORY
+    // -----------------------------
+
+    if (showTransactionHistory) {
+        TransactionHistoryDialog(
+            transactions = transactions,
+            onDismiss = {
+                showTransactionHistory = false
+            },
+            onEdit = { transaction ->
+                transactionToEdit = transaction
+                showTransactionHistory = false
+            },
+            onDelete = onDeleteTransaction
+        )
+    }
+
+    // -----------------------------
     // EDIT TRANSACTION DIALOG
     // -----------------------------
 
@@ -740,6 +768,157 @@ fun MoneyScreen(
                 showGoalDialog = false
             }
         )
+    }
+}
+
+
+// ============================================================
+// TRANSACTION HISTORY
+// ============================================================
+
+@Composable
+fun TransactionHistoryDialog(
+    transactions: List<Transaction>,
+    onDismiss: () -> Unit,
+    onEdit: (Transaction) -> Unit,
+    onDelete: (Transaction) -> Unit
+) {
+    var searchQuery by remember {
+        mutableStateOf("")
+    }
+
+    var selectedFilter by remember {
+        mutableStateOf("All")
+    }
+
+    val filters = listOf("All", "Income", "Expenses", "Transfers")
+
+    val filteredTransactions = transactions
+        .asReversed()
+        .filter { transaction ->
+            val matchesFilter = when (selectedFilter) {
+                "Income" -> transaction.type == "Income" && !transaction.isTransfer
+                "Expenses" -> transaction.type == "Expense" && !transaction.isTransfer
+                "Transfers" -> transaction.isTransfer
+                else -> true
+            }
+
+            val query = searchQuery.trim()
+            val matchesSearch = query.isBlank() ||
+                transaction.description.contains(query, ignoreCase = true) ||
+                transaction.category.contains(query, ignoreCase = true) ||
+                transaction.date.contains(query, ignoreCase = true) ||
+                transaction.account.contains(query, ignoreCase = true)
+
+            matchesFilter && matchesSearch
+        }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.96f)
+                .fillMaxHeight(0.9f),
+            shape = RoundedCornerShape(24.dp),
+            color = CardWhite,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            "Transaction history",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkText
+                        )
+                        Text(
+                            "${filteredTransactions.size} transaction(s)",
+                            color = GreyText,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    TextButton(onClick = onDismiss) {
+                        Text("Close")
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search description, category or date") }
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    filters.forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                if (filteredTransactions.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (transactions.isEmpty()) {
+                                "No transactions have been recorded yet."
+                            } else {
+                                "No transactions match your search."
+                            },
+                            color = GreyText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(
+                            items = filteredTransactions,
+                            key = { it.id }
+                        ) { transaction ->
+                            TransactionCard(
+                                transaction = transaction,
+                                onEdit = { onEdit(transaction) },
+                                onDelete = { onDelete(transaction) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
