@@ -352,15 +352,13 @@ fun ThriveApp() {
                     },
 
                     onUpdateGoal = { updated ->
+                        goals = goals.map {
+                            if (it.id == updated.id) updated else it
+                        }
+                    },
 
-                        goals =
-                            goals.map {
-
-                                if (it.id == updated.id)
-                                    updated
-                                else
-                                    it
-                            }
+                    onDeleteGoal = { goalId ->
+                        goals = goals.filterNot { it.id == goalId }
                     }
                 )
 
@@ -1300,12 +1298,12 @@ fun AddFinancialGoalDialog(
 fun GoalsScreen(
     goals: List<Goal>,
     onCreateGoal: (Goal) -> Unit,
-    onUpdateGoal: (Goal) -> Unit
+    onUpdateGoal: (Goal) -> Unit,
+    onDeleteGoal: (Int) -> Unit
 ) {
 
-    var showCreate by remember {
-        mutableStateOf(false)
-    }
+    var showCreate by remember { mutableStateOf(false) }
+    var goalToEdit by remember { mutableStateOf<Goal?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -1378,24 +1376,31 @@ fun GoalsScreen(
 
                 GoalCard(
                     goal = goal,
-                    onUpdate = onUpdateGoal
+                    onUpdate = onUpdateGoal,
+                    onEdit = { goalToEdit = goal },
+                    onDelete = { onDeleteGoal(goal.id) }
                 )
             }
         }
     }
 
     if (showCreate) {
-
         CreateGoalDialog(
-
-            onDismiss = {
-                showCreate = false
-            },
-
+            onDismiss = { showCreate = false },
             onCreate = { goal ->
-
                 onCreateGoal(goal)
                 showCreate = false
+            }
+        )
+    }
+
+    goalToEdit?.let { goal ->
+        CreateGoalDialog(
+            existingGoal = goal,
+            onDismiss = { goalToEdit = null },
+            onCreate = { updated ->
+                onUpdateGoal(updated)
+                goalToEdit = null
             }
         )
     }
@@ -1407,36 +1412,39 @@ fun GoalsScreen(
 
 @Composable
 fun CreateGoalDialog(
+    existingGoal: Goal? = null,
     onDismiss: () -> Unit,
     onCreate: (Goal) -> Unit
 ) {
 
-    var step by remember {
-        mutableStateOf(0)
+    var step by remember(existingGoal?.id) {
+        mutableStateOf(if (existingGoal == null) 0 else 1)
     }
 
-    var category by remember {
-        mutableStateOf("")
+    var category by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.category ?: "")
     }
 
-    var title by remember {
-        mutableStateOf("")
+    var title by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.title ?: "")
     }
 
-    var description by remember {
-        mutableStateOf("")
+    var description by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.description ?: "")
     }
 
-    var trackingType by remember {
-        mutableStateOf("")
+    var trackingType by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.trackingType ?: "")
     }
 
-    var target by remember {
-        mutableStateOf("")
+    var target by remember(existingGoal?.id) {
+        mutableStateOf(
+            existingGoal?.target?.takeIf { it > 0 }?.toString() ?: ""
+        )
     }
 
-    var milestonesText by remember {
-        mutableStateOf("")
+    var milestonesText by remember(existingGoal?.id) {
+        mutableStateOf(existingGoal?.milestones?.joinToString(", ") ?: "")
     }
 
     val suggestedTitles =
@@ -1493,12 +1501,9 @@ fun CreateGoalDialog(
         title = {
 
             Text(
-                when (step) {
-
+                if (existingGoal != null) "Edit Goal" else when (step) {
                     0 -> "What do you want to achieve?"
-
                     1 -> "Choose a goal"
-
                     else -> "How should we track it?"
                 }
             )
@@ -1734,43 +1739,40 @@ fun CreateGoalDialog(
                                     it.isNotBlank()
                                 }
 
+                        val parsedTarget = target.toDoubleOrNull()
+                        if (trackingType.isBlank()) return@Button
+                        if (trackingType == "Measurable" &&
+                            (parsedTarget == null || parsedTarget <= 0.0)
+                        ) return@Button
+                        if (trackingType == "Milestones" && milestones.isEmpty()) {
+                            return@Button
+                        }
+
+                        val completedByMilestone = milestones.map { milestone ->
+                            val oldIndex = existingGoal?.milestones?.indexOf(milestone) ?: -1
+                            oldIndex >= 0 &&
+                                existingGoal?.completedMilestones?.getOrNull(oldIndex) == true
+                        }
+
                         onCreate(
-
                             Goal(
-                                id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
-
-                                title = title,
-
-                                description =
-                                    description,
-
-                                category =
-                                    category,
-
-                                trackingType =
-                                    trackingType,
-
-                                target =
-                                    target.toDoubleOrNull()
-                                        ?: 0.0,
-
-                                current = 0.0,
-
-                                milestones =
-                                    milestones,
-
-                                completedMilestones =
-                                    milestones.map {
-                                        false
-                                    }
+                                id = existingGoal?.id
+                                    ?: System.currentTimeMillis().toInt(),
+                                title = title.trim(),
+                                description = description.trim(),
+                                category = category,
+                                trackingType = trackingType,
+                                target = if (trackingType == "Measurable") parsedTarget ?: 0.0 else 0.0,
+                                current = existingGoal?.current ?: 0.0,
+                                milestones = milestones,
+                                completedMilestones = completedByMilestone,
+                                status = existingGoal?.status ?: "In Progress"
                             )
                         )
                     }
                 ) {
 
-                    Text("Create Goal")
+                    Text(if (existingGoal == null) "Create Goal" else "Save Changes")
                 }
             }
         },
