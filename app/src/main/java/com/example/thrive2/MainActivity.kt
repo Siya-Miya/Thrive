@@ -330,15 +330,15 @@ fun ThriveApp() {
                     },
 
                     onToggleTask = { id ->
-
-                        tasks =
-                            tasks.map {
-
-                                if (it.id == id)
-                                    it.copy(completed = !it.completed)
-                                else
-                                    it
-                            }
+                        tasks = tasks.map {
+                            if (it.id == id) it.copy(completed = !it.completed) else it
+                        }
+                    },
+                    onUpdateTask = { updated ->
+                        tasks = tasks.map { if (it.id == updated.id) updated else it }
+                    },
+                    onDeleteTask = { id ->
+                        tasks = tasks.filterNot { it.id == id }
                     }
                 )
 
@@ -1554,12 +1554,13 @@ fun PlannerScreen(
     tasks: List<Task>,
     goals: List<Goal>,
     onAddTask: (Task) -> Unit,
-    onToggleTask: (Int) -> Unit
+    onToggleTask: (Int) -> Unit,
+    onUpdateTask: (Task) -> Unit,
+    onDeleteTask: (Int) -> Unit
 ) {
-
-    var showDialog by remember {
-        mutableStateOf(false)
-    }
+    var showDialog by remember { mutableStateOf(false) }
+    var taskBeingEdited by remember { mutableStateOf<Task?>(null) }
+    var taskPendingDeletion by remember { mutableStateOf<Task?>(null) }
 
     val completed =
         tasks.count { it.completed }
@@ -1671,28 +1672,50 @@ fun PlannerScreen(
 
                 TaskCard(
                     task = task,
-                    onToggle = {
-                        onToggleTask(task.id)
-                    }
+                    onToggle = { onToggleTask(task.id) },
+                    onEdit = { taskBeingEdited = task },
+                    onDelete = { taskPendingDeletion = task }
                 )
             }
         }
     }
 
-    if (showDialog) {
-
+    if (showDialog || taskBeingEdited != null) {
         AddTaskDialog(
-
             goals = goals,
-
+            existingTask = taskBeingEdited,
             onDismiss = {
                 showDialog = false
+                taskBeingEdited = null
             },
-
-            onAdd = { task ->
-
-                onAddTask(task)
+            onSave = { task ->
+                if (taskBeingEdited == null) onAddTask(task)
+                else onUpdateTask(task)
                 showDialog = false
+                taskBeingEdited = null
+            }
+        )
+    }
+
+    taskPendingDeletion?.let { pendingTask ->
+        AlertDialog(
+            onDismissRequest = { taskPendingDeletion = null },
+            title = { Text("Delete task?") },
+            text = {
+                Text("“${pendingTask.title}” will be removed from your planner. This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteTask(pendingTask.id)
+                    taskPendingDeletion = null
+                }) {
+                    Text("Delete", color = Color(0xFFD64545))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskPendingDeletion = null }) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -1711,40 +1734,23 @@ fun PlannerScreen(
 @Composable
 fun AddTaskDialog(
     goals: List<Goal>,
+    existingTask: Task? = null,
     onDismiss: () -> Unit,
-    onAdd: (Task) -> Unit
+    onSave: (Task) -> Unit
 ) {
-
-    var title by remember {
-        mutableStateOf("")
-    }
-
-    var description by remember {
-        mutableStateOf("")
-    }
-
-    var date by remember {
-        mutableStateOf(today())
-    }
-
-    var time by remember {
-        mutableStateOf("18:00")
-    }
-
-    var priority by remember {
-        mutableStateOf("Medium")
-    }
-
-    var relatedGoal by remember {
-        mutableStateOf("")
-    }
+    var title by remember { mutableStateOf(existingTask?.title ?: "") }
+    var description by remember { mutableStateOf(existingTask?.description ?: "") }
+    var date by remember { mutableStateOf(existingTask?.date ?: today()) }
+    var time by remember { mutableStateOf(existingTask?.time ?: "18:00") }
+    var priority by remember { mutableStateOf(existingTask?.priority ?: "Medium") }
+    var relatedGoal by remember { mutableStateOf(existingTask?.relatedGoal ?: "") }
 
     AlertDialog(
 
         onDismissRequest = onDismiss,
 
         title = {
-            Text("Add Task")
+            Text(if (existingTask == null) "Add Task" else "Edit Task")
         },
 
         text = {
@@ -1864,34 +1870,22 @@ fun AddTaskDialog(
 
                     if (title.isNotBlank()) {
 
-                        onAdd(
-
+                        onSave(
                             Task(
-                                id =
-                                    System.currentTimeMillis()
-                                        .toInt(),
-
-                                title = title,
-
-                                description =
-                                    description,
-
-                                date = date,
-
-                                time = time,
-
-                                priority =
-                                    priority,
-
-                                relatedGoal =
-                                    relatedGoal
+                                id = existingTask?.id ?: System.currentTimeMillis().toInt(),
+                                title = title.trim(),
+                                description = description.trim(),
+                                date = date.trim(),
+                                time = time.trim(),
+                                priority = priority,
+                                relatedGoal = relatedGoal
                             )
                         )
                     }
                 }
             ) {
 
-                Text("Add Task")
+                Text(if (existingTask == null) "Add Task" else "Save Changes")
             }
         },
 
