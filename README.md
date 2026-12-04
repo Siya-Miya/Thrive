@@ -21,19 +21,27 @@ The project explores building a multi-feature Android application with persisten
 - Create tasks with descriptions, dates, times and priorities.
 - Associate tasks with personal goals.
 - Track task completion.
+- Organise tasks into overdue, today, upcoming and completed sections.
+- Set optional reminders for scheduled tasks.
 
 ### 📝 Personal Reflection
 - Record written reflections.
 - Select moods when journaling.
 - Review saved reflections.
 
-### 🔔 Notification Monitoring (Experimental)
+### 🔔 Task Reminders
+- Schedule local notifications for tasks with reminders enabled.
+- Request Android notification permission when a reminder is enabled.
+- Restore scheduled reminders after a device restart.
+- Use exact alarms when Android allows them, with an inexact fallback when exact-alarm access is unavailable.
+
+### 🏦 Bank Notification Monitoring (Experimental)
 - Android Notification Listener Service integration.
 - Detect potentially transaction-related notifications.
 - Extract candidate South African Rand amounts using pattern matching.
 - Store detected notification details locally.
 
-Notification monitoring is experimental and does not automatically validate detected notifications as financial transactions.
+Bank notification monitoring is experimental and does not automatically validate detected notifications as financial transactions. It is separate from Thrive's task reminder feature.
 
 ## Technology Stack
 
