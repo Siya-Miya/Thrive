@@ -421,7 +421,8 @@ fun TaskCard(
     task: Task,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    isOverdue: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -432,6 +433,14 @@ fun TaskCard(
                 Checkbox(checked = task.completed, onCheckedChange = { onToggle() })
                 Column(modifier = Modifier.weight(1f)) {
                     Text(task.title, fontWeight = FontWeight.Bold)
+                    if (isOverdue) {
+                        Text(
+                            "OVERDUE",
+                            color = Color(0xFFD64545),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
                     if (task.description.isNotBlank()) {
                         Text(task.description, color = GreyText, fontSize = 13.sp)
                     }
