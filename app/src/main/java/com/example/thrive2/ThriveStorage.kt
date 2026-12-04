@@ -102,6 +102,25 @@ class ThriveStorage(context: Context) {
     }
 
     // --------------------------------------------------------
+    // TASK REMINDERS
+    // Stored separately so adding reminders does not invalidate
+    // existing serialized ThriveState data.
+    // --------------------------------------------------------
+
+    fun getReminderTaskIds(): Set<Int> {
+        return preferences.getStringSet("task_reminder_ids", emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun saveReminderTaskIds(ids: Set<Int>) {
+        preferences.edit()
+            .putStringSet("task_reminder_ids", ids.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    // --------------------------------------------------------
     // BANK NOTIFICATION
     // --------------------------------------------------------
 
