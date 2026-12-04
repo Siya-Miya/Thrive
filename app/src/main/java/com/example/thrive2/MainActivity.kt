@@ -1,6 +1,8 @@
 package com.example.thrive2
 
 import android.os.Bundle
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.example.thrive2.ui.theme.ThriveTheme
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 
 // ============================================================
@@ -1674,7 +1677,8 @@ fun PlannerScreen(
                     task = task,
                     onToggle = { onToggleTask(task.id) },
                     onEdit = { taskBeingEdited = task },
-                    onDelete = { taskPendingDeletion = task }
+                    onDelete = { taskPendingDeletion = task },
+                    isOverdue = isTaskOverdue(task)
                 )
             }
         }
@@ -1780,25 +1784,62 @@ fun AddTaskDialog(
                     }
                 )
 
-                OutlinedTextField(
-                    value = date,
-                    onValueChange = {
-                        date = it
-                    },
-                    label = {
-                        Text("Date")
-                    }
-                )
+                val context = androidx.compose.ui.platform.LocalContext.current
 
-                OutlinedTextField(
-                    value = time,
-                    onValueChange = {
-                        time = it
+                OutlinedButton(
+                    onClick = {
+                        val calendar = Calendar.getInstance()
+                        val parsedDate = runCatching {
+                            SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).parse(date)
+                        }.getOrNull()
+                        if (parsedDate != null) calendar.time = parsedDate
+
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, dayOfMonth ->
+                                val selected = Calendar.getInstance().apply {
+                                    set(year, month, dayOfMonth)
+                                }
+                                date = SimpleDateFormat(
+                                    "dd MMM yyyy",
+                                    Locale.getDefault()
+                                ).format(selected.time)
+                            },
+                            calendar.get(Calendar.YEAR),
+                            calendar.get(Calendar.MONTH),
+                            calendar.get(Calendar.DAY_OF_MONTH)
+                        ).show()
                     },
-                    label = {
-                        Text("Time")
-                    }
-                )
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Date: $date")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val parts = time.split(":")
+                        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 18
+                        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+
+                        TimePickerDialog(
+                            context,
+                            { _, selectedHour, selectedMinute ->
+                                time = String.format(
+                                    Locale.getDefault(),
+                                    "%02d:%02d",
+                                    selectedHour,
+                                    selectedMinute
+                                )
+                            },
+                            hour,
+                            minute,
+                            true
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Time: $time")
+                }
 
                 Text("Priority")
 
@@ -2130,6 +2171,23 @@ fun ReflectScreen(
 // ============================================================
 // DATE
 // ============================================================
+
+fun isTaskOverdue(task: Task): Boolean {
+    if (task.completed) return false
+
+    val dateTimeFormat = SimpleDateFormat(
+        "dd MMM yyyy HH:mm",
+        Locale.getDefault()
+    ).apply {
+        isLenient = false
+    }
+
+    val dueDate = runCatching {
+        dateTimeFormat.parse("${task.date} ${task.time}")
+    }.getOrNull() ?: return false
+
+    return dueDate.before(Date())
+}
 
 fun today(): String {
 
