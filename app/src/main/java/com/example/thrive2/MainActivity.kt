@@ -1565,8 +1565,19 @@ fun PlannerScreen(
     var taskBeingEdited by remember { mutableStateOf<Task?>(null) }
     var taskPendingDeletion by remember { mutableStateOf<Task?>(null) }
 
-    val completed =
-        tasks.count { it.completed }
+    val todayTasks = tasks.filter { it.date == today() }
+    val completedToday = todayTasks.count { it.completed }
+    val overdueTasks = tasks.filter { isTaskOverdue(it) }
+        .sortedBy { taskSortTimestamp(it) }
+    val todayIncompleteTasks = todayTasks
+        .filter { !it.completed && !isTaskOverdue(it) }
+        .sortedBy { taskSortTimestamp(it) }
+    val upcomingTasks = tasks
+        .filter { !it.completed && !isTaskOverdue(it) && it.date != today() }
+        .sortedBy { taskSortTimestamp(it) }
+    val completedTasks = tasks
+        .filter { it.completed }
+        .sortedByDescending { taskSortTimestamp(it) }
 
     LazyColumn(
         modifier =
@@ -1619,16 +1630,20 @@ fun PlannerScreen(
 
                     Text(
                         "Today's Progress",
-                        fontWeight =
-                            FontWeight.Bold
+                        fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        "$completed / ${tasks.size} tasks completed",
+                        "$completedToday / ${todayTasks.size} tasks completed",
                         fontSize = 22.sp,
-                        fontWeight =
-                            FontWeight.Bold,
+                        fontWeight = FontWeight.Bold,
                         color = ThriveGreen
+                    )
+
+                    Text(
+                        "${overdueTasks.size} overdue • ${upcomingTasks.size} upcoming",
+                        color = GreyText,
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -1661,25 +1676,70 @@ fun PlannerScreen(
         }
 
         if (tasks.isEmpty()) {
-
             item {
-
-                EmptyCard(
-                    "Add tasks that move your goals forward."
-                )
+                EmptyCard("Add tasks that move your goals forward.")
+            }
+        } else {
+            item { SectionTitle(title = "Overdue") }
+            if (overdueTasks.isEmpty()) {
+                item { EmptyCard("You're all caught up. No overdue tasks.") }
+            } else {
+                items(overdueTasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { taskBeingEdited = task },
+                        onDelete = { taskPendingDeletion = task },
+                        isOverdue = true
+                    )
+                }
             }
 
-        } else {
+            item { SectionTitle(title = "Today's Tasks") }
+            if (todayIncompleteTasks.isEmpty()) {
+                item {
+                    EmptyCard(
+                        if (todayTasks.any { it.completed }) "You've completed today's tasks." 
+                        else "Nothing scheduled for today."
+                    )
+                }
+            } else {
+                items(todayIncompleteTasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { taskBeingEdited = task },
+                        onDelete = { taskPendingDeletion = task }
+                    )
+                }
+            }
 
-            items(tasks) { task ->
+            item { SectionTitle(title = "Upcoming") }
+            if (upcomingTasks.isEmpty()) {
+                item { EmptyCard("No upcoming tasks. Add one whenever you're ready.") }
+            } else {
+                items(upcomingTasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { taskBeingEdited = task },
+                        onDelete = { taskPendingDeletion = task }
+                    )
+                }
+            }
 
-                TaskCard(
-                    task = task,
-                    onToggle = { onToggleTask(task.id) },
-                    onEdit = { taskBeingEdited = task },
-                    onDelete = { taskPendingDeletion = task },
-                    isOverdue = isTaskOverdue(task)
-                )
+            item { SectionTitle(title = "Completed") }
+            if (completedTasks.isEmpty()) {
+                item { EmptyCard("Completed tasks will appear here.") }
+            } else {
+                items(completedTasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { taskBeingEdited = task },
+                        onDelete = { taskPendingDeletion = task }
+                    )
+                }
             }
         }
     }
@@ -2171,6 +2231,16 @@ fun ReflectScreen(
 // ============================================================
 // DATE
 // ============================================================
+
+private fun parseTaskDateTime(task: Task): Date? {
+    val format = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault()).apply {
+        isLenient = false
+    }
+    return runCatching { format.parse("${task.date} ${task.time}") }.getOrNull()
+}
+
+private fun taskSortTimestamp(task: Task): Long =
+    parseTaskDateTime(task)?.time ?: Long.MAX_VALUE
 
 fun isTaskOverdue(task: Task): Boolean {
     if (task.completed) return false
