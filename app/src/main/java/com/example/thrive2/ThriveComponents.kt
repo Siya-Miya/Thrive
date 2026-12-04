@@ -422,7 +422,8 @@ fun TaskCard(
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    isOverdue: Boolean = false
+    isOverdue: Boolean = false,
+    hasReminder: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -445,6 +446,9 @@ fun TaskCard(
                         Text(task.description, color = GreyText, fontSize = 13.sp)
                     }
                     Text("${task.date} • ${task.time}", color = ThriveGreen, fontSize = 12.sp)
+                    if (hasReminder) {
+                        Text("🔔 Reminder set", color = ThriveBlue, fontSize = 12.sp)
+                    }
                     if (task.relatedGoal.isNotBlank()) {
                         Text("Goal: ${task.relatedGoal}", color = GreyText, fontSize = 12.sp)
                     }
