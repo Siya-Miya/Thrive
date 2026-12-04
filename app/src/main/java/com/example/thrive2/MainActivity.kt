@@ -1746,7 +1746,8 @@ fun PlannerScreen(
                         onToggle = { onToggleTask(task.id) },
                         onEdit = { taskBeingEdited = task },
                         onDelete = { taskPendingDeletion = task },
-                        isOverdue = true
+                        isOverdue = true,
+                        hasReminder = task.id in reminderTaskIds
                     )
                 }
             }
@@ -1765,7 +1766,8 @@ fun PlannerScreen(
                         task = task,
                         onToggle = { onToggleTask(task.id) },
                         onEdit = { taskBeingEdited = task },
-                        onDelete = { taskPendingDeletion = task }
+                        onDelete = { taskPendingDeletion = task },
+                        hasReminder = task.id in reminderTaskIds
                     )
                 }
             }
@@ -1779,7 +1781,8 @@ fun PlannerScreen(
                         task = task,
                         onToggle = { onToggleTask(task.id) },
                         onEdit = { taskBeingEdited = task },
-                        onDelete = { taskPendingDeletion = task }
+                        onDelete = { taskPendingDeletion = task },
+                        hasReminder = task.id in reminderTaskIds
                     )
                 }
             }
@@ -1793,7 +1796,8 @@ fun PlannerScreen(
                         task = task,
                         onToggle = { onToggleTask(task.id) },
                         onEdit = { taskBeingEdited = task },
-                        onDelete = { taskPendingDeletion = task }
+                        onDelete = { taskPendingDeletion = task },
+                        hasReminder = task.id in reminderTaskIds
                     )
                 }
             }
