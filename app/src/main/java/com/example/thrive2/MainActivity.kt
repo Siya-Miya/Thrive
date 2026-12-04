@@ -1,10 +1,16 @@
 package com.example.thrive2
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +87,24 @@ fun ThriveApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val storage = remember {
         ThriveStorage(context)
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val requestNotificationPermission = {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(Unit) {
+        TaskReminderScheduler.restoreAll(context)
+        TaskReminderReceiver.createNotificationChannel(context)
     }
 
     var notificationTitle by remember {
@@ -163,6 +187,10 @@ fun ThriveApp() {
             savedState?.tasks
                 ?: emptyList()
         )
+    }
+
+    var reminderTaskIds by remember {
+        mutableStateOf(storage.getReminderTaskIds())
     }
 
 // --------------------------------------------------------
@@ -327,21 +355,47 @@ fun ThriveApp() {
                 2 -> PlannerScreen(
                     tasks = tasks,
                     goals = goals,
-
+                    reminderTaskIds = reminderTaskIds,
                     onAddTask = { task ->
                         tasks = tasks + task
                     },
-
                     onToggleTask = { id ->
-                        tasks = tasks.map {
-                            if (it.id == id) it.copy(completed = !it.completed) else it
+                        val current = tasks.firstOrNull { it.id == id }
+                        if (current != null) {
+                            val updated = current.copy(completed = !current.completed)
+                            tasks = tasks.map { if (it.id == id) updated else it }
+                            if (updated.completed) {
+                                TaskReminderScheduler.cancel(context, id)
+                            } else if (id in reminderTaskIds) {
+                                TaskReminderScheduler.schedule(context, updated)
+                            }
                         }
                     },
                     onUpdateTask = { updated ->
                         tasks = tasks.map { if (it.id == updated.id) updated else it }
+                        if (updated.id in reminderTaskIds) {
+                            TaskReminderScheduler.schedule(context, updated)
+                        }
                     },
                     onDeleteTask = { id ->
                         tasks = tasks.filterNot { it.id == id }
+                        TaskReminderScheduler.cancel(context, id)
+                        reminderTaskIds = reminderTaskIds - id
+                        storage.saveReminderTaskIds(reminderTaskIds)
+                    },
+                    onReminderChanged = { task, enabled ->
+                        reminderTaskIds = if (enabled) {
+                            reminderTaskIds + task.id
+                        } else {
+                            reminderTaskIds - task.id
+                        }
+                        storage.saveReminderTaskIds(reminderTaskIds)
+                        if (enabled) {
+                            requestNotificationPermission()
+                            TaskReminderScheduler.schedule(context, task)
+                        } else {
+                            TaskReminderScheduler.cancel(context, task.id)
+                        }
                     }
                 )
 
@@ -1556,10 +1610,12 @@ fun CreateGoalDialog(
 fun PlannerScreen(
     tasks: List<Task>,
     goals: List<Goal>,
+    reminderTaskIds: Set<Int>,
     onAddTask: (Task) -> Unit,
     onToggleTask: (Int) -> Unit,
     onUpdateTask: (Task) -> Unit,
-    onDeleteTask: (Int) -> Unit
+    onDeleteTask: (Int) -> Unit,
+    onReminderChanged: (Task, Boolean) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var taskBeingEdited by remember { mutableStateOf<Task?>(null) }
@@ -1748,13 +1804,15 @@ fun PlannerScreen(
         AddTaskDialog(
             goals = goals,
             existingTask = taskBeingEdited,
+            existingReminderEnabled = taskBeingEdited?.id in reminderTaskIds,
             onDismiss = {
                 showDialog = false
                 taskBeingEdited = null
             },
-            onSave = { task ->
+            onSave = { task, reminderEnabled ->
                 if (taskBeingEdited == null) onAddTask(task)
                 else onUpdateTask(task)
+                onReminderChanged(task, reminderEnabled)
                 showDialog = false
                 taskBeingEdited = null
             }
@@ -1799,8 +1857,9 @@ fun PlannerScreen(
 fun AddTaskDialog(
     goals: List<Goal>,
     existingTask: Task? = null,
+    existingReminderEnabled: Boolean = false,
     onDismiss: () -> Unit,
-    onSave: (Task) -> Unit
+    onSave: (Task, Boolean) -> Unit
 ) {
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
     var description by remember { mutableStateOf(existingTask?.description ?: "") }
@@ -1808,6 +1867,7 @@ fun AddTaskDialog(
     var time by remember { mutableStateOf(existingTask?.time ?: "18:00") }
     var priority by remember { mutableStateOf(existingTask?.priority ?: "Medium") }
     var relatedGoal by remember { mutableStateOf(existingTask?.relatedGoal ?: "") }
+    var reminderEnabled by remember { mutableStateOf(existingReminderEnabled) }
 
     AlertDialog(
 
@@ -1901,6 +1961,23 @@ fun AddTaskDialog(
                     Text("Time: $time")
                 }
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = reminderEnabled,
+                        onCheckedChange = { reminderEnabled = it }
+                    )
+                    Column {
+                        Text("Remind me at this time", fontWeight = FontWeight.Medium)
+                        Text(
+                            "Thrive will notify you when this task is due.",
+                            color = GreyText,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
                 Text("Priority")
 
                 Row {
@@ -1980,7 +2057,8 @@ fun AddTaskDialog(
                                 time = time.trim(),
                                 priority = priority,
                                 relatedGoal = relatedGoal
-                            )
+                            ),
+                            reminderEnabled
                         )
                     }
                 }
