@@ -3,6 +3,7 @@ package com.example.thrive2
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,7 +31,18 @@ class TaskReminderReceiver : BroadcastReceiver() {
             return
         }
 
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            taskId,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setContentIntent(contentIntent)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("A reminder from Thrive")
             .setContentText(taskTitle)
