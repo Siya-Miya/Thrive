@@ -419,77 +419,38 @@ fun GoalCard(
 @Composable
 fun TaskCard(
     task: Task,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
-
     Card(
-        modifier =
-            Modifier.fillMaxWidth(),
-
-        shape =
-            RoundedCornerShape(18.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp)
     ) {
-
-        Row(
-            modifier =
-                Modifier.padding(16.dp),
-
-            verticalAlignment =
-                Alignment.CenterVertically
-        ) {
-
-            Checkbox(
-                checked = task.completed,
-                onCheckedChange = {
-                    onToggle()
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = task.completed, onCheckedChange = { onToggle() })
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(task.title, fontWeight = FontWeight.Bold)
+                    if (task.description.isNotBlank()) {
+                        Text(task.description, color = GreyText, fontSize = 13.sp)
+                    }
+                    Text("${task.date} • ${task.time}", color = ThriveGreen, fontSize = 12.sp)
+                    if (task.relatedGoal.isNotBlank()) {
+                        Text("Goal: ${task.relatedGoal}", color = GreyText, fontSize = 12.sp)
+                    }
                 }
-            )
-
-            Column(
-                modifier =
-                    Modifier.weight(1f)
+                Text(task.priority, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
-
-                Text(
-                    task.title,
-                    fontWeight =
-                        FontWeight.Bold
-                )
-
-                if (
-                    task.description.isNotBlank()
-                ) {
-
-                    Text(
-                        task.description,
-                        color = GreyText,
-                        fontSize = 13.sp
-                    )
-                }
-
-                Text(
-                    "${task.date} • ${task.time}",
-                    color = ThriveGreen,
-                    fontSize = 12.sp
-                )
-
-                if (
-                    task.relatedGoal.isNotBlank()
-                ) {
-
-                    Text(
-                        "Goal: ${task.relatedGoal}",
-                        color = GreyText,
-                        fontSize = 12.sp
-                    )
+                TextButton(onClick = onEdit) { Text("Edit") }
+                TextButton(onClick = onDelete) {
+                    Text("Delete", color = Color(0xFFD64545))
                 }
             }
-
-            Text(
-                task.priority,
-                fontWeight =
-                    FontWeight.Bold
-            )
         }
     }
 }
