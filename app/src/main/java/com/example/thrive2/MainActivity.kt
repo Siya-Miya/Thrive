@@ -1804,7 +1804,7 @@ fun PlannerScreen(
         AddTaskDialog(
             goals = goals,
             existingTask = taskBeingEdited,
-            existingReminderEnabled = taskBeingEdited?.id in reminderTaskIds,
+            existingReminderEnabled = taskBeingEdited?.id?.let { it in reminderTaskIds } == true,
             onDismiss = {
                 showDialog = false
                 taskBeingEdited = null
